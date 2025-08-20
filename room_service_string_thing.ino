@@ -18,7 +18,48 @@ CRGB leds[NUM_LEDS];
 const CRGB LIGHT_BLUE = CRGB(0, 185, 241);
 const CRGB ORANGE = CRGB(228, 74, 0);
 
-CRGB colorArray1[] = {CRGB::DeepPink, CRGB::DeepPink, CRGB::DeepPink, CRGB::Black}; // sanity magenta orange[x] yellow green blue
+CRGB colorArray1[] = {CRGB::DeepPink, CRGB::DeepPink, CRGB::DeepPink, CRGB::Black};
+
+void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+  static float gradientOffset = 0;
+  unsigned long interval = baseInterval;
+  
+  // Black intervals take only 1.5x as long (same as static gradient mode)
+  if (colorIndex == 1) { // Black phase
+    interval = baseInterval * 1.5;
+  }
+
+  if (now - lastChange >= interval) {
+    lastChange = now;
+    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
+    
+    if (colorIndex == 0) {
+      // Show traveling gradient
+      
+      // Move the gradient offset (controls travel speed) - much slower
+      gradientOffset += 0.01; // Reduced from 0.05 to 0.01 for much slower travel
+      if (gradientOffset >= 2.0) gradientOffset = 0; // Reset when it completes a cycle
+      
+      for (int i = 0; i < NUM_LEDS; i++) {
+        // Calculate position along the strip with traveling offset
+        float position = ((float)i / (float)(NUM_LEDS - 1)) + gradientOffset;
+        
+        // Create repeating gradient pattern
+        position = fmod(position, 1.0); // Keep position between 0.0 and 1.0
+        
+        // Blend between start and end colors based on traveling position
+        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+      }
+    } else {
+      // Show black (strobe off) - same as modes 2 and 3
+      for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i] = CRGB::Black;
+      }
+    }
+    
+    FastLED.show();
+  }
+}; // sanity magenta orange[x] yellow green blue
 CRGB colorArray2[] = {ORANGE, ORANGE, ORANGE, CRGB::Black};
 CRGB colorArray3[] = {CRGB::Yellow, CRGB::Yellow, CRGB::Yellow, CRGB::Black};
 CRGB colorArray4[] = {CRGB::Green, CRGB::Green, CRGB::Green, CRGB::Black};
@@ -45,7 +86,7 @@ CRGB* gradientArrays[] = {gradientArray1, gradientArray2, gradientArray3, gradie
 #define MODE_MIXED_FEELINGS 0
 #define MODE_PURE_EMOTIONS 1
 #define MODE_GRADIENT_STATIC 2
-#define MODE_GRADIENT_CHASER 3
+#define MODE_GRADIENT_TRAVELING 3
 
 int prevColorIndex  = 0;
 int prevBaseType = 7;
@@ -78,7 +119,7 @@ void pulseColors() {
   // map the values. Base interval should be between 1 and 6 milliseconds
   int baseInterval = map(potRefreshSpeedValue, 900, 100, 2, 12);
   int colorArrayIndex = map(potColorValue, 0, 900, 0, 4);
-  // Expand colorTypeIndex to handle 4 modes instead of 2
+  // Expand colorTypeIndex to handle 4 modes
   int colorTypeIndex = map(potColorType, 0, 1023, 0, 3);
 
   if (colorArrayIndex != prevColorIndex) {
@@ -118,8 +159,8 @@ void pulseColors() {
       handleGradientStatic(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
       break;
       
-    case MODE_GRADIENT_CHASER:
-      handleGradientPulse(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+    case MODE_GRADIENT_TRAVELING:
+      handleGradientTraveling(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
       break;
   }
 }
@@ -168,72 +209,6 @@ void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterva
         leds[i] = CRGB::Black;
       }
     }
-    FastLED.show();
-  }
-}
-
-void handleGradientPulse(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
-  static float pulsePhase = 0;
-  static int maskPosition = 0;
-  static int maskWidth = NUM_LEDS / 2; // Larger mask covers about 1/2 of the strip
-  static int chaseCounter = 0;
-  unsigned long interval = baseInterval;
-  
-  // Black intervals take only 1.5x as long (same as mode 3)
-  if (colorIndex == 1) { // Black phase
-    interval = baseInterval * 1.5;
-  }
-  
-  if (now - lastChange >= interval) {
-    lastChange = now;
-    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
-    
-    if (colorIndex == 0) {
-      // Show gradient with traveling mask
-      
-      // Slow down the mask movement - only move every 3rd cycle
-      chaseCounter++;
-      if (chaseCounter >= 3) {
-        maskPosition = (maskPosition + 1) % (NUM_LEDS + maskWidth);
-        chaseCounter = 0;
-      }
-      
-      // Update pulse phase for gradient animation
-      pulsePhase += 0.1;
-      if (pulsePhase >= 2 * PI) pulsePhase = 0;
-      
-      // Create a pulsing gradient effect
-      float pulseValue = (sin(pulsePhase) + 1.0) / 2.0; // Normalize to 0-1
-      
-      for (int i = 0; i < NUM_LEDS; i++) {
-        // Check if this LED is under the black mask
-        bool underMask = (i >= maskPosition - maskWidth && i < maskPosition);
-        
-        if (underMask) {
-          // LED is under the traveling black mask
-          leds[i] = CRGB::Black;
-        } else {
-          // LED shows the gradient with pulse effect
-          float position = (float)i / (float)(NUM_LEDS - 1);
-          
-          // Add wave effect to the gradient
-          float wavePosition = position + sin(pulsePhase + position * 4) * 0.3;
-          wavePosition = constrain(wavePosition, 0.0, 1.0);
-          
-          // Blend between start and end colors with wave effect
-          leds[i] = blend(gradientColors[0], gradientColors[1], wavePosition * 255);
-          
-          // Apply overall pulse brightness
-          leds[i].fadeToBlackBy(255 - (pulseValue * 255));
-        }
-      }
-    } else {
-      // Show black (strobe off) - same as modes 2 and 3
-      for (int i = 0; i < NUM_LEDS; i++) {
-        leds[i] = CRGB::Black;
-      }
-    }
-    
     FastLED.show();
   }
 }
