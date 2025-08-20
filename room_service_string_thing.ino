@@ -4,7 +4,7 @@
 
 #define LED_PIN_DATA 11
 #define LED_PIN_CLOCK 13
-#define NUM_LEDS 128 // Adjust this to the number of LEDs in your strip
+#define NUM_LEDS 27 // Adjust this to the number of LEDs in your strip
 #define BRIGHTNESS 155
 #define POT_PIN A0
 #define POT_PIN_EMOTION_TYPE A3
@@ -30,16 +30,26 @@ CRGB colorArray8[] = {CRGB::Yellow, CRGB::Magenta, CRGB::Yellow, CRGB::Black};
 CRGB colorArray9[] = {CRGB(255,0,0), CRGB(0,255,0), CRGB(0,0,255), CRGB::Black};
 CRGB colorArray10[] = {CRGB::Red, CRGB::Green, CRGB::Blue, CRGB::Black};
 
+// Gradient color pairs - start and end colors for each gradient (high contrast, exciting colors)
+CRGB gradientArray1[] = {CRGB::Magenta, CRGB::Cyan};        // Magenta to Cyan - very high contrast
+CRGB gradientArray2[] = {CRGB::Red, CRGB::Blue};           // Red to Blue - classic contrast
+CRGB gradientArray3[] = {CRGB::Orange, CRGB::Purple};      // Orange to Purple - warm to cool
+CRGB gradientArray4[] = {CRGB::Lime, CRGB::DeepPink};      // Lime to Deep Pink - electric contrast
+CRGB gradientArray5[] = {CRGB::Gold, CRGB::Navy};          // Gold to Navy - metallic drama
+
 CRGB* pureEmotionsArrays[] = {colorArray6, colorArray7, colorArray8, colorArray9, colorArray10};
 CRGB* mixedFeelingsArrays[] = {colorArray1, colorArray2, colorArray3, colorArray4, colorArray5};
+CRGB* gradientArrays[] = {gradientArray1, gradientArray2, gradientArray3, gradientArray4, gradientArray5};
+
+// Mode definitions
+#define MODE_MIXED_FEELINGS 0
+#define MODE_PURE_EMOTIONS 1
+#define MODE_GRADIENT_STATIC 2
+#define MODE_GRADIENT_PULSE 3
 
 int prevColorIndex  = 0;
 int prevBaseType = 7;
 int prevBaseInterval = 0;
-
-  // leds[0] = CRGB(128, 0, 255);             // Custom purple color for the first LED
-  // leds[1] = CRGB(0, 255, 128);             // Custom teal color for the second LED
-  // leds[2] = CRGB(255, 128, 0);             // Custom orange color for the third LED
 
 void setup() {
   delay(1000); // <---- add this line here, you can remove the "//" and beyond
@@ -59,14 +69,17 @@ void pulseColors() {
   static unsigned long lastChange = 0;
   static int colorIndex = 0;
   unsigned long now = millis();
+  
   // read the values
   int potRefreshSpeedValue = analogRead(POT_PIN);
   int potColorValue = analogRead(POT_PIN_COLOR);
   int potColorType = analogRead(POT_PIN_EMOTION_TYPE);
+  
   // map the values. Base interval should be between 1 and 6 milliseconds
   int baseInterval = map(potRefreshSpeedValue, 900, 100, 2, 12);
   int colorArrayIndex = map(potColorValue, 0, 900, 0, 4);
-  int colorTypeIndex = map(potColorType, 0, 600, 0, 1);
+  // Expand colorTypeIndex to handle 4 modes instead of 2
+  int colorTypeIndex = map(potColorType, 0, 1023, 0, 3);
 
   if (colorArrayIndex != prevColorIndex) {
     //  Serial.print("potColorValeu: ");
@@ -91,16 +104,29 @@ void pulseColors() {
     //  prevBaseType = colorTypeIndex;
   }
 
-  unsigned long interval = baseInterval;
-  CRGB* currentColors;
-  
-  if (colorTypeIndex >= 1) {
-    currentColors = pureEmotionsArrays[colorArrayIndex];
-  } else  {
-    currentColors = mixedFeelingsArrays[colorArrayIndex];
+  // Handle different modes
+  switch(colorTypeIndex) {
+    case MODE_MIXED_FEELINGS:
+      handleStrobeMode(mixedFeelingsArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+      break;
+      
+    case MODE_PURE_EMOTIONS:
+      handleStrobeMode(pureEmotionsArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+      break;
+      
+    case MODE_GRADIENT_STATIC:
+      handleGradientStatic(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+      break;
+      
+    case MODE_GRADIENT_PULSE:
+      handleGradientPulse(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+      break;
   }
-  
+}
 
+void handleStrobeMode(CRGB* currentColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+  unsigned long interval = baseInterval;
+  
   // if the color is "black" show it 3 times as long!
   if (currentColors[colorIndex] == CRGB::Black) {
     interval = baseInterval * 3; // Black color takes longer, e.g., 3 times the base interval
@@ -112,7 +138,81 @@ void pulseColors() {
     for (int i = 0; i < NUM_LEDS; i++) {
       leds[i] = currentColors[colorIndex];
     }
+    FastLED.show();
+  }
+}
 
+void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+  unsigned long interval = baseInterval;
+  
+  // Black intervals take only 1.5x as long (reduced from 3x for better persistence of vision)
+  if (colorIndex == 1) { // Black phase
+    interval = baseInterval * 1.5;
+  }
+
+  if (now - lastChange >= interval) {
+    lastChange = now;
+    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
+    
+    if (colorIndex == 0) {
+      // Show gradient
+      for (int i = 0; i < NUM_LEDS; i++) {
+        // Calculate position along the strip (0.0 to 1.0)
+        float position = (float)i / (float)(NUM_LEDS - 1);
+        // Blend between start and end colors
+        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+      }
+    } else {
+      // Show black (strobe off)
+      for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i] = CRGB::Black;
+      }
+    }
+    FastLED.show();
+  }
+}
+
+void handleGradientPulse(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+  static float pulsePhase = 0;
+  unsigned long interval = baseInterval;
+  
+  // Black intervals take only 1.5x as long (reduced from 3x for better persistence of vision)
+  if (colorIndex == 1) { // Black phase
+    interval = baseInterval * 1.5;
+  }
+  
+  if (now - lastChange >= interval) {
+    lastChange = now;
+    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
+    
+    if (colorIndex == 0) {
+      // Show pulsing gradient
+      pulsePhase += 0.1; // Adjust this value to change pulse speed
+      if (pulsePhase >= 2 * PI) pulsePhase = 0;
+      
+      // Create a pulsing gradient effect
+      float pulseValue = (sin(pulsePhase) + 1.0) / 2.0; // Normalize to 0-1
+      
+      for (int i = 0; i < NUM_LEDS; i++) {
+        // Calculate position along the strip
+        float position = (float)i / (float)(NUM_LEDS - 1);
+        
+        // Add wave effect to the gradient
+        float wavePosition = position + sin(pulsePhase + position * 4) * 0.3;
+        wavePosition = constrain(wavePosition, 0.0, 1.0);
+        
+        // Blend between start and end colors with wave effect
+        leds[i] = blend(gradientColors[0], gradientColors[1], wavePosition * 255);
+        
+        // Apply overall pulse brightness
+        leds[i].fadeToBlackBy(255 - (pulseValue * 255));
+      }
+    } else {
+      // Show black (strobe off)
+      for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i] = CRGB::Black;
+      }
+    }
     FastLED.show();
   }
 }
