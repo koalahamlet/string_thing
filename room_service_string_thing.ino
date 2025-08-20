@@ -45,7 +45,7 @@ CRGB* gradientArrays[] = {gradientArray1, gradientArray2, gradientArray3, gradie
 #define MODE_MIXED_FEELINGS 0
 #define MODE_PURE_EMOTIONS 1
 #define MODE_GRADIENT_STATIC 2
-#define MODE_GRADIENT_PULSE 3
+#define MODE_GRADIENT_CHASER 3
 
 int prevColorIndex  = 0;
 int prevBaseType = 7;
@@ -118,7 +118,7 @@ void pulseColors() {
       handleGradientStatic(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
       break;
       
-    case MODE_GRADIENT_PULSE:
+    case MODE_GRADIENT_CHASER:
       handleGradientPulse(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
       break;
   }
@@ -174,9 +174,12 @@ void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterva
 
 void handleGradientPulse(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
   static float pulsePhase = 0;
+  static int maskPosition = 0;
+  static int maskWidth = NUM_LEDS / 2; // Larger mask covers about 1/2 of the strip
+  static int chaseCounter = 0;
   unsigned long interval = baseInterval;
   
-  // Black intervals take only 1.5x as long (reduced from 3x for better persistence of vision)
+  // Black intervals take only 1.5x as long (same as mode 3)
   if (colorIndex == 1) { // Black phase
     interval = baseInterval * 1.5;
   }
@@ -186,33 +189,51 @@ void handleGradientPulse(CRGB* gradientColors, int& colorIndex, int baseInterval
     colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
     
     if (colorIndex == 0) {
-      // Show pulsing gradient
-      pulsePhase += 0.1; // Adjust this value to change pulse speed
+      // Show gradient with traveling mask
+      
+      // Slow down the mask movement - only move every 3rd cycle
+      chaseCounter++;
+      if (chaseCounter >= 3) {
+        maskPosition = (maskPosition + 1) % (NUM_LEDS + maskWidth);
+        chaseCounter = 0;
+      }
+      
+      // Update pulse phase for gradient animation
+      pulsePhase += 0.1;
       if (pulsePhase >= 2 * PI) pulsePhase = 0;
       
       // Create a pulsing gradient effect
       float pulseValue = (sin(pulsePhase) + 1.0) / 2.0; // Normalize to 0-1
       
       for (int i = 0; i < NUM_LEDS; i++) {
-        // Calculate position along the strip
-        float position = (float)i / (float)(NUM_LEDS - 1);
+        // Check if this LED is under the black mask
+        bool underMask = (i >= maskPosition - maskWidth && i < maskPosition);
         
-        // Add wave effect to the gradient
-        float wavePosition = position + sin(pulsePhase + position * 4) * 0.3;
-        wavePosition = constrain(wavePosition, 0.0, 1.0);
-        
-        // Blend between start and end colors with wave effect
-        leds[i] = blend(gradientColors[0], gradientColors[1], wavePosition * 255);
-        
-        // Apply overall pulse brightness
-        leds[i].fadeToBlackBy(255 - (pulseValue * 255));
+        if (underMask) {
+          // LED is under the traveling black mask
+          leds[i] = CRGB::Black;
+        } else {
+          // LED shows the gradient with pulse effect
+          float position = (float)i / (float)(NUM_LEDS - 1);
+          
+          // Add wave effect to the gradient
+          float wavePosition = position + sin(pulsePhase + position * 4) * 0.3;
+          wavePosition = constrain(wavePosition, 0.0, 1.0);
+          
+          // Blend between start and end colors with wave effect
+          leds[i] = blend(gradientColors[0], gradientColors[1], wavePosition * 255);
+          
+          // Apply overall pulse brightness
+          leds[i].fadeToBlackBy(255 - (pulseValue * 255));
+        }
       }
     } else {
-      // Show black (strobe off)
+      // Show black (strobe off) - same as modes 2 and 3
       for (int i = 0; i < NUM_LEDS; i++) {
         leds[i] = CRGB::Black;
       }
     }
+    
     FastLED.show();
   }
 }
