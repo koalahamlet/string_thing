@@ -19,53 +19,12 @@ const CRGB LIGHT_BLUE = CRGB(0, 185, 241);
 const CRGB ORANGE = CRGB(228, 74, 0);
 
 CRGB colorArray1[] = {CRGB::DeepPink, CRGB::DeepPink, CRGB::DeepPink, CRGB::Black};
-
-void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
-  static float gradientOffset = 0;
-  unsigned long interval = baseInterval;
-  
-  // Black intervals take only 1.5x as long (same as static gradient mode)
-  if (colorIndex == 1) { // Black phase
-    interval = baseInterval * 1.5;
-  }
-
-  if (now - lastChange >= interval) {
-    lastChange = now;
-    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
-    
-    if (colorIndex == 0) {
-      // Show traveling gradient
-      
-      // Move the gradient offset (controls travel speed) - much slower
-      gradientOffset += 0.01; // Reduced from 0.05 to 0.01 for much slower travel
-      if (gradientOffset >= 2.0) gradientOffset = 0; // Reset when it completes a cycle
-      
-      for (int i = 0; i < NUM_LEDS; i++) {
-        // Calculate position along the strip with traveling offset
-        float position = ((float)i / (float)(NUM_LEDS - 1)) + gradientOffset;
-        
-        // Create repeating gradient pattern
-        position = fmod(position, 1.0); // Keep position between 0.0 and 1.0
-        
-        // Blend between start and end colors based on traveling position
-        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
-      }
-    } else {
-      // Show black (strobe off) - same as modes 2 and 3
-      for (int i = 0; i < NUM_LEDS; i++) {
-        leds[i] = CRGB::Black;
-      }
-    }
-    
-    FastLED.show();
-  }
-}; // sanity magenta orange[x] yellow green blue
 CRGB colorArray2[] = {ORANGE, ORANGE, ORANGE, CRGB::Black};
 CRGB colorArray3[] = {CRGB::Yellow, CRGB::Yellow, CRGB::Yellow, CRGB::Black};
 CRGB colorArray4[] = {CRGB::Green, CRGB::Green, CRGB::Green, CRGB::Black};
 CRGB colorArray5[] = {LIGHT_BLUE, LIGHT_BLUE, LIGHT_BLUE, CRGB::Black};
 
-CRGB colorArray6[] = {CRGB::DeepPink, CRGB::Blue, CRGB::DeepPink, CRGB::Black}; // sanity magenta orange[x] yellow green blue
+CRGB colorArray6[] = {CRGB::DeepPink, CRGB::Blue, CRGB::DeepPink, CRGB::Black};
 CRGB colorArray7[] = {CRGB::Orange, CRGB::Green, CRGB::Orange, CRGB::Black};
 CRGB colorArray8[] = {CRGB::Yellow, CRGB::Magenta, CRGB::Yellow, CRGB::Black};
 CRGB colorArray9[] = {CRGB(255,0,0), CRGB(0,255,0), CRGB(0,0,255), CRGB::Black};
@@ -209,6 +168,47 @@ void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterva
         leds[i] = CRGB::Black;
       }
     }
+    FastLED.show();
+  }
+}
+
+void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+  static float gradientOffset = 0;
+  unsigned long interval = baseInterval;
+  
+  // Black intervals take only 1.5x as long (same as static gradient mode)
+  if (colorIndex == 1) { // Black phase
+    interval = baseInterval * 1.5;
+  }
+
+  if (now - lastChange >= interval) {
+    lastChange = now;
+    colorIndex = (colorIndex + 1) % 2; // Toggle between gradient (0) and black (1)
+    
+    if (colorIndex == 0) {
+      // Show traveling gradient
+      
+      // Move the gradient offset (controls travel speed) - much slower
+      gradientOffset += 0.01; // Reduced from 0.05 to 0.01 for much slower travel
+      if (gradientOffset >= 2.0) gradientOffset = 0; // Reset when it completes a cycle
+      
+      for (int i = 0; i < NUM_LEDS; i++) {
+        // Calculate position along the strip with traveling offset
+        float position = ((float)i / (float)(NUM_LEDS - 1)) + gradientOffset;
+        
+        // Create repeating gradient pattern
+        position = fmod(position, 1.0); // Keep position between 0.0 and 1.0
+        
+        // Blend between start and end colors based on traveling position
+        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+      }
+    } else {
+      // Show black (strobe off) - same as modes 2 and 3
+      for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i] = CRGB::Black;
+      }
+    }
+    
     FastLED.show();
   }
 }
