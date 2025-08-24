@@ -36,7 +36,7 @@ CRGB gradientArray1[] = {CRGB::Magenta, CRGB::Cyan};        // Magenta to Cyan -
 CRGB gradientArray2[] = {CRGB::Red, CRGB::Blue};           // Red to Blue - classic contrast
 CRGB gradientArray3[] = {CRGB::Orange, CRGB::Purple};      // Orange to Purple - warm to cool
 CRGB gradientArray4[] = {CRGB::Lime, CRGB::DeepPink};      // Lime to Deep Pink - electric contrast
-CRGB gradientArray5[] = {CRGB::Gold, CRGB::Navy};          // Gold to Navy - metallic drama
+CRGB gradientArray5[] = {CRGB::Red, CRGB::Red};            // Rainbow - special case (will be handled differently)
 
 CRGB* pureEmotionsArrays[] = {colorArray6, colorArray7, colorArray8, colorArray9, colorArray10};
 CRGB* mixedFeelingsArrays[] = {colorArray1, colorArray2, colorArray3, colorArray4, colorArray5};
@@ -163,8 +163,16 @@ void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterva
       for (int i = 0; i < NUM_LEDS; i++) {
         // Calculate position along the strip (0.0 to 1.0)
         float position = (float)i / (float)(NUM_LEDS - 1);
-        // Blend between start and end colors
-        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+        
+        // Check if this is the rainbow gradient (gradientArray5)
+        if (gradientColors == gradientArray5) {
+          // Create rainbow using HSV color space
+          uint8_t hue = position * 255; // Full hue range across the strip
+          leds[i] = CHSV(hue, 255, 255); // Full saturation and brightness
+        } else {
+          // Regular two-color blend
+          leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+        }
       }
     } else {
       // Show black (strobe off)
@@ -203,8 +211,15 @@ void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInte
         // Create repeating gradient pattern
         position = fmod(position, 1.0); // Keep position between 0.0 and 1.0
         
-        // Blend between start and end colors based on traveling position
-        leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+        // Check if this is the rainbow gradient (gradientArray5)
+        if (gradientColors == gradientArray5) {
+          // Create traveling rainbow using HSV color space
+          uint8_t hue = position * 255; // Full hue range with traveling offset
+          leds[i] = CHSV(hue, 255, 255); // Full saturation and brightness
+        } else {
+          // Regular two-color blend with traveling effect
+          leds[i] = blend(gradientColors[0], gradientColors[1], position * 255);
+        }
       }
     } else {
       // Show black (strobe off) - same as modes 2 and 3
