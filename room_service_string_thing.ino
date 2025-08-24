@@ -82,6 +82,8 @@ void pulseColors() {
   int colorArrayIndex = map(potColorValue, 0, 900, 0, 4);
   // Expand colorTypeIndex to handle 4 modes
   int colorTypeIndex = map(potColorType, 0, 1023, 0, 3);
+  // Map animation speed - higher values = faster animation
+  float animationSpeed = map(potFourthValue, 0, 1023, 1, 20) / 100.0; // Range: 0.01 to 0.20
 
   if (colorArrayIndex != prevColorIndex) {
     //  Serial.print("potColorValeu: ");
@@ -121,7 +123,7 @@ void pulseColors() {
       break;
       
     case MODE_GRADIENT_TRAVELING:
-      handleGradientTraveling(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now);
+      handleGradientTraveling(gradientArrays[colorArrayIndex], colorIndex, baseInterval, lastChange, now, animationSpeed);
       break;
   }
 }
@@ -174,7 +176,7 @@ void handleGradientStatic(CRGB* gradientColors, int& colorIndex, int baseInterva
   }
 }
 
-void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now) {
+void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInterval, unsigned long& lastChange, unsigned long now, float animationSpeed) {
   static float gradientOffset = 0;
   unsigned long interval = baseInterval;
   
@@ -190,8 +192,8 @@ void handleGradientTraveling(CRGB* gradientColors, int& colorIndex, int baseInte
     if (colorIndex == 0) {
       // Show traveling gradient
       
-      // Move the gradient offset (controls travel speed) - much slower
-      gradientOffset += 0.01; // Reduced from 0.05 to 0.01 for much slower travel
+      // Move the gradient offset using the animation speed from 4th knob
+      gradientOffset += animationSpeed; // Now controlled by 4th knob instead of fixed 0.01
       if (gradientOffset >= 2.0) gradientOffset = 0; // Reset when it completes a cycle
       
       for (int i = 0; i < NUM_LEDS; i++) {
