@@ -7,8 +7,8 @@
 #define NUM_LEDS 27 // Adjust this to the number of LEDs in your strip
 #define BRIGHTNESS 155
 #define POT_PIN A0
-#define POT_PIN_EMOTION_TYPE A3
-#define POT_PIN_COLOR A6
+#define POT_PIN_COLOR A3
+#define POT_PIN_MODE A6
 #define POT_PIN_FOURTH A5
 #define LED_TYPE APA102
 #define COLOR_ORDER BGR
@@ -73,9 +73,9 @@ void pulseColors() {
   
   // read the values
   int potRefreshSpeedValue = analogRead(POT_PIN);
-  int potColorValue = analogRead(POT_PIN_COLOR);
-  int potColorType = analogRead(POT_PIN_EMOTION_TYPE);
-  int potFourthValue = analogRead(POT_PIN_FOURTH);  // Fourth knob - not used yet
+  int potColorValue = analogRead(POT_PIN_COLOR);         // Second knob now controls color
+  int potColorType = analogRead(POT_PIN_MODE);           // Third knob now controls mode
+  int potFourthValue = analogRead(POT_PIN_FOURTH);       // Fourth knob - not used yet
   
   // map the values. Base interval should be between 1 and 6 milliseconds
   int baseInterval = map(potRefreshSpeedValue, 900, 100, 2, 12);
